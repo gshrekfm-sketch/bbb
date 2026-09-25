@@ -171,26 +171,35 @@ def subtitles(draw, words, t, window=1):
         else:
             active_i = len(words) - 1
 
-    lo = max(0, active_i - 3)
-    hi = min(len(words), active_i + 4)
-    chunk = words[lo:hi]
-
     f = font(46)
     gap = 14
+    stroke_pad = 8  # stroke_width bleeds a few px beyond textlength() on each glyph
+    max_w = W - 2 * MARGIN - 2 * stroke_pad
+
+    def width_of(lo_, hi_):
+        c = words[lo_:hi_]
+        return sum(draw.textlength(w["word"], font=f) for w in c) + gap * (len(c) - 1)
+
+    lo, hi = active_i, active_i + 1  # window always contains the active word
+    while True:
+        grew = False
+        if lo > 0 and width_of(lo - 1, hi) <= max_w:
+            lo -= 1
+            grew = True
+        if hi < len(words) and width_of(lo, hi + 1) <= max_w:
+            hi += 1
+            grew = True
+        if not grew:
+            break
+
+    chunk = words[lo:hi]
     widths = [draw.textlength(w["word"], font=f) for w in chunk]
     total_w = sum(widths) + gap * (len(chunk) - 1)
-    max_w = W - 2 * MARGIN
-    if total_w > max_w:
-        scale_chunk = chunk[max(0, active_i - lo - 2):active_i - lo + 3]
-        lo2 = lo + max(0, active_i - lo - 2)
-        chunk = scale_chunk
-        widths = [draw.textlength(w["word"], font=f) for w in chunk]
-        total_w = sum(widths) + gap * (len(chunk) - 1)
 
     x = W / 2 - total_w / 2
+    x = max(MARGIN + stroke_pad, min(x, W - MARGIN - stroke_pad - total_w))
     y = SUBTITLE_Y
     for j, w in enumerate(chunk):
-        is_active = (lo + j == active_i) if total_w <= max_w else False
         color = ACCENT if (w["start"] <= t < w["end"]) else INK
         draw.text((x, y), w["word"], font=f, fill=color, anchor="lm", stroke_width=2, stroke_fill=(255, 255, 255))
         x += widths[j] + gap

@@ -1,0 +1,27 @@
+{
+  "id": "milgram_obedience",
+  "hook": "Ordinary people will hurt a stranger if a man in a coat tells them to",
+  "author": "Stanley Milgram",
+  "year": 1961,
+  "place": "Yale University",
+  "method": "Volunteers played a teacher and had to shock a stranger for wrong answers.",
+  "result": "Most people felt terrible, yet about 65 percent kept going to the highest voltage.",
+  "effect_name": "The Milgram\nObedience Effect",
+  "conclusion": "Authority can override your own conscience faster than you think.",
+  "bars": [["Obeyed fully", 65], ["Stopped early", 35]],
+  "title": "Why Good People Obey Bad Orders",
+  "hashtags": ["#psychology", "#psychologyfacts", "#shorts", "#milgram", "#obedience", "#socialpsychology"],
+  "facts_to_verify": [
+    "Compliance rate commonly cited as 65% (some replications/variations report 61-65%) - verify against Milgram 1963/1974 sources",
+    "Confirm exact year used in your source (experiments ran 1961-1962, published 1963)"
+  ],
+  "sentences": [
+    {"kind": "HOOK", "text": "Ordinary people will hurt a stranger if a man in a coat tells them to."},
+    {"kind": "YEAR", "text": "In 1961, psychologist Stanley Milgram tested obedience at Yale University."},
+    {"kind": "METHOD", "text": "Volunteers played a teacher and had to shock a stranger for wrong answers."},
+    {"kind": "RESULT", "text": "Most people felt terrible, yet about 65 percent kept going to the highest voltage."},
+    {"kind": "EFFECT", "text": "This became known as the Milgram obedience effect."},
+    {"kind": "CONCLUSION", "text": "Authority can override your own conscience faster than you think."},
+    {"kind": "LOOP", "text": "Ordinary people will hurt a stranger if a man in a coat tells them to."}
+  ]
+}

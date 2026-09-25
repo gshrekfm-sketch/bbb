@@ -1,0 +1,6 @@
+topics/*/still_*.png
+topics/*/sheet.png
+topics/*/voice.wav
+topics/*/_tts_tmp/
+__pycache__/
+*.pyc

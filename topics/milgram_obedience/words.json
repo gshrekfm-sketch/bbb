@@ -1,0 +1,515 @@
+{
+  "duration": 31.482,
+  "words": [
+    {
+      "word": "Ordinary",
+      "raw": "Ordinary",
+      "start": 0.0,
+      "end": 0.938
+    },
+    {
+      "word": "people",
+      "raw": "people",
+      "start": 0.938,
+      "end": 1.27
+    },
+    {
+      "word": "will",
+      "raw": "will",
+      "start": 1.27,
+      "end": 1.571
+    },
+    {
+      "word": "hurt",
+      "raw": "hurt",
+      "start": 1.571,
+      "end": 1.75
+    },
+    {
+      "word": "a",
+      "raw": "a",
+      "start": 1.75,
+      "end": 1.948
+    },
+    {
+      "word": "stranger",
+      "raw": "stranger",
+      "start": 1.948,
+      "end": 2.404
+    },
+    {
+      "word": "if",
+      "raw": "if",
+      "start": 2.404,
+      "end": 2.552
+    },
+    {
+      "word": "a",
+      "raw": "a",
+      "start": 2.552,
+      "end": 2.846
+    },
+    {
+      "word": "man",
+      "raw": "man",
+      "start": 2.846,
+      "end": 3.032
+    },
+    {
+      "word": "in",
+      "raw": "in",
+      "start": 3.032,
+      "end": 3.16
+    },
+    {
+      "word": "a",
+      "raw": "a",
+      "start": 3.16,
+      "end": 3.26
+    },
+    {
+      "word": "coat",
+      "raw": "coat",
+      "start": 3.26,
+      "end": 3.387
+    },
+    {
+      "word": "tells",
+      "raw": "tells",
+      "start": 3.387,
+      "end": 3.779
+    },
+    {
+      "word": "them",
+      "raw": "them",
+      "start": 3.779,
+      "end": 4.044
+    },
+    {
+      "word": "to",
+      "raw": "to.",
+      "start": 4.044,
+      "end": 4.219
+    },
+    {
+      "word": "In",
+      "raw": "In",
+      "start": 4.219,
+      "end": 4.825
+    },
+    {
+      "word": "1961",
+      "raw": "1961,",
+      "start": 4.825,
+      "end": 6.202
+    },
+    {
+      "word": "psychologist",
+      "raw": "psychologist",
+      "start": 6.202,
+      "end": 7.361
+    },
+    {
+      "word": "Stanley",
+      "raw": "Stanley",
+      "start": 7.361,
+      "end": 7.831
+    },
+    {
+      "word": "Milgram",
+      "raw": "Milgram",
+      "start": 7.831,
+      "end": 8.239
+    },
+    {
+      "word": "tested",
+      "raw": "tested",
+      "start": 8.239,
+      "end": 8.695
+    },
+    {
+      "word": "obedience",
+      "raw": "obedience",
+      "start": 8.695,
+      "end": 9.305
+    },
+    {
+      "word": "at",
+      "raw": "at",
+      "start": 9.305,
+      "end": 9.507
+    },
+    {
+      "word": "Yale",
+      "raw": "Yale",
+      "start": 9.507,
+      "end": 9.725
+    },
+    {
+      "word": "University",
+      "raw": "University.",
+      "start": 9.725,
+      "end": 10.367
+    },
+    {
+      "word": "Volunteers",
+      "raw": "Volunteers",
+      "start": 10.367,
+      "end": 11.499
+    },
+    {
+      "word": "played",
+      "raw": "played",
+      "start": 11.499,
+      "end": 11.792
+    },
+    {
+      "word": "a",
+      "raw": "a",
+      "start": 11.792,
+      "end": 11.96
+    },
+    {
+      "word": "teacher",
+      "raw": "teacher",
+      "start": 11.96,
+      "end": 12.192
+    },
+    {
+      "word": "and",
+      "raw": "and",
+      "start": 12.192,
+      "end": 12.356
+    },
+    {
+      "word": "had",
+      "raw": "had",
+      "start": 12.356,
+      "end": 12.824
+    },
+    {
+      "word": "to",
+      "raw": "to",
+      "start": 12.824,
+      "end": 12.995
+    },
+    {
+      "word": "shock",
+      "raw": "shock",
+      "start": 12.995,
+      "end": 13.226
+    },
+    {
+      "word": "a",
+      "raw": "a",
+      "start": 13.226,
+      "end": 13.407
+    },
+    {
+      "word": "stranger",
+      "raw": "stranger",
+      "start": 13.407,
+      "end": 13.863
+    },
+    {
+      "word": "for",
+      "raw": "for",
+      "start": 13.863,
+      "end": 14.086
+    },
+    {
+      "word": "wrong",
+      "raw": "wrong",
+      "start": 14.086,
+      "end": 14.34
+    },
+    {
+      "word": "answers",
+      "raw": "answers.",
+      "start": 14.34,
+      "end": 14.7
+    },
+    {
+      "word": "Most",
+      "raw": "Most",
+      "start": 14.7,
+      "end": 15.483
+    },
+    {
+      "word": "people",
+      "raw": "people",
+      "start": 15.483,
+      "end": 15.829
+    },
+    {
+      "word": "felt",
+      "raw": "felt",
+      "start": 15.829,
+      "end": 16.209
+    },
+    {
+      "word": "terrible",
+      "raw": "terrible,",
+      "start": 16.209,
+      "end": 16.451
+    },
+    {
+      "word": "yet",
+      "raw": "yet",
+      "start": 16.451,
+      "end": 17.217
+    },
+    {
+      "word": "about",
+      "raw": "about",
+      "start": 17.217,
+      "end": 17.52
+    },
+    {
+      "word": "65",
+      "raw": "65",
+      "start": 17.52,
+      "end": 18.275
+    },
+    {
+      "word": "percent",
+      "raw": "percent",
+      "start": 18.275,
+      "end": 18.736
+    },
+    {
+      "word": "kept",
+      "raw": "kept",
+      "start": 18.736,
+      "end": 19.149
+    },
+    {
+      "word": "going",
+      "raw": "going",
+      "start": 19.149,
+      "end": 19.536
+    },
+    {
+      "word": "to",
+      "raw": "to",
+      "start": 19.536,
+      "end": 19.706
+    },
+    {
+      "word": "the",
+      "raw": "the",
+      "start": 19.706,
+      "end": 19.791
+    },
+    {
+      "word": "highest",
+      "raw": "highest",
+      "start": 19.791,
+      "end": 20.142
+    },
+    {
+      "word": "voltage",
+      "raw": "voltage.",
+      "start": 20.142,
+      "end": 20.71
+    },
+    {
+      "word": "This",
+      "raw": "This",
+      "start": 20.71,
+      "end": 21.406
+    },
+    {
+      "word": "became",
+      "raw": "became",
+      "start": 21.406,
+      "end": 21.842
+    },
+    {
+      "word": "known",
+      "raw": "known",
+      "start": 21.842,
+      "end": 22.043
+    },
+    {
+      "word": "as",
+      "raw": "as",
+      "start": 22.043,
+      "end": 22.136
+    },
+    {
+      "word": "the",
+      "raw": "the",
+      "start": 22.136,
+      "end": 22.257
+    },
+    {
+      "word": "Milgram",
+      "raw": "Milgram",
+      "start": 22.257,
+      "end": 22.699
+    },
+    {
+      "word": "obedience",
+      "raw": "obedience",
+      "start": 22.699,
+      "end": 23.213
+    },
+    {
+      "word": "effect",
+      "raw": "effect.",
+      "start": 23.213,
+      "end": 23.6
+    },
+    {
+      "word": "Authority",
+      "raw": "Authority",
+      "start": 23.6,
+      "end": 24.511
+    },
+    {
+      "word": "can",
+      "raw": "can",
+      "start": 24.511,
+      "end": 24.824
+    },
+    {
+      "word": "override",
+      "raw": "override",
+      "start": 24.824,
+      "end": 25.209
+    },
+    {
+      "word": "your",
+      "raw": "your",
+      "start": 25.209,
+      "end": 25.377
+    },
+    {
+      "word": "own",
+      "raw": "own",
+      "start": 25.377,
+      "end": 25.597
+    },
+    {
+      "word": "conscience",
+      "raw": "conscience",
+      "start": 25.597,
+      "end": 26.163
+    },
+    {
+      "word": "faster",
+      "raw": "faster",
+      "start": 26.163,
+      "end": 26.636
+    },
+    {
+      "word": "than",
+      "raw": "than",
+      "start": 26.636,
+      "end": 26.775
+    },
+    {
+      "word": "you",
+      "raw": "you",
+      "start": 26.775,
+      "end": 26.913
+    },
+    {
+      "word": "think",
+      "raw": "think.",
+      "start": 26.913,
+      "end": 27.263
+    },
+    {
+      "word": "Ordinary",
+      "raw": "Ordinary",
+      "start": 27.263,
+      "end": 28.228
+    },
+    {
+      "word": "people",
+      "raw": "people",
+      "start": 28.228,
+      "end": 28.533
+    },
+    {
+      "word": "will",
+      "raw": "will",
+      "start": 28.533,
+      "end": 28.833
+    },
+    {
+      "word": "hurt",
+      "raw": "hurt",
+      "start": 28.833,
+      "end": 29.013
+    },
+    {
+      "word": "a",
+      "raw": "a",
+      "start": 29.013,
+      "end": 29.212
+    },
+    {
+      "word": "stranger",
+      "raw": "stranger",
+      "start": 29.212,
+      "end": 29.668
+    },
+    {
+      "word": "if",
+      "raw": "if",
+      "start": 29.668,
+      "end": 29.829
+    },
+    {
+      "word": "a",
+      "raw": "a",
+      "start": 29.829,
+      "end": 30.13
+    },
+    {
+      "word": "man",
+      "raw": "man",
+      "start": 30.13,
+      "end": 30.307
+    },
+    {
+      "word": "in",
+      "raw": "in",
+      "start": 30.307,
+      "end": 30.424
+    },
+    {
+      "word": "a",
+      "raw": "a",
+      "start": 30.424,
+      "end": 30.509
+    },
+    {
+      "word": "coat",
+      "raw": "coat",
+      "start": 30.509,
+      "end": 30.649
+    },
+    {
+      "word": "tells",
+      "raw": "tells",
+      "start": 30.649,
+      "end": 31.041
+    },
+    {
+      "word": "them",
+      "raw": "them",
+      "start": 31.041,
+      "end": 31.308
+    },
+    {
+      "word": "to",
+      "raw": "to.",
+      "start": 31.308,
+      "end": 31.482
+    }
+  ]
+}
