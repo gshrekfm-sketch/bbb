@@ -20,10 +20,14 @@ from openpyxl.worksheet.formula import ArrayFormula
 
 ERRORS = ("#DIV/0!", "#NAME?", "#VALUE!", "#REF!", "#N/A", "#NUM!", "#NULL!", "Err:")
 # Characters a student doesn't type from the keyboard into Excel cells
-SYMBOLS = set("≈≤≥≠∫∑ΣΔδ√·×÷→←⇒∞±πλμσ—–…⁰¹²³⁴⁵⁶⁷⁸⁹⁻₀₁₂₃₄₅₆₇₈₉ᵢₙ«»∈∀∃")
+# (Σ and σ are allowed: statistics tables insert them via Insert > Symbol)
+SYMBOLS = set("≈≤≥≠∫∑Δδ√·×÷→←⇒∞±πλμ—–…⁰¹²³⁴⁵⁶⁷⁸⁹⁻₀₁₂₃₄₅₆₇₈₉ᵢₙ«»∈∀∃−")
 ROUNDING = re.compile(r"\b(ROUND|ROUNDUP|ROUNDDOWN|MROUND|TRUNC|FIXED|TEXT|INT)\s*\(", re.I)
-# A shown number ending in a padding zero: 1,0000000000 or 0,1000000000
-TRAILING_ZERO = re.compile(r"^-?\d+[.,]\d*0$")
+# A shown number ending in a padding zero or a bare separator: 1,0000 / 0,1000 / 1,
+TRAILING_ZERO = re.compile(r"^-?\d+[.,](\d*0)?$")
+TOO_LONG = re.compile(r"^-?\d+[.,]\d{5,}$")
+ALLOWED_FORMATS = {"General", "0.####", "0.0###", "0.00%"}   # 0.00%: Пакет анализа
+DOT_NUMBER = re.compile(r"\d\.\d")
 UTF8 = dict(os.environ, LANG="C.UTF-8", LC_ALL="C.UTF-8")
 
 
@@ -76,10 +80,16 @@ def main(path):
                 if (ftext or isinstance(v, (int, float))) and TRAILING_ZERO.match(txt):
                     warn += 1
                     print(f"  ЛИШНИЕ НУЛИ {c.coordinate}: {txt}")
+                if (ftext or isinstance(v, (int, float))) and TOO_LONG.match(txt):
+                    warn += 1
+                    print(f"  ЛИШНИЕ ЗНАКИ {c.coordinate}: {txt} (максимум 4 после запятой)")
+                if isinstance(plain, str) and not ftext and DOT_NUMBER.search(plain):
+                    warn += 1
+                    print(f"  ТОЧКА В ЧИСЛЕ {c.coordinate}: {plain!r} (в тексте пиши запятую)")
                 if c.fill is not None and c.fill.fill_type:
                     warn += 1
                     print(f"  ЗАЛИВКА {c.coordinate}")
-                if c.number_format != "General":
+                if c.number_format not in ALLOWED_FORMATS:
                     warn += 1
                     print(f"  ФОРМАТ {c.coordinate}: {c.number_format}")
                 if isinstance(plain, str) and not ftext and SYMBOLS & set(plain):
