@@ -19,6 +19,12 @@ description: Оформление работ по математике в Excel 
   Пакет анализа, полигоны и кумуляты частот/относительных частот, гистограммы,
   кумулята интервального ряда. Открывай перед любой такой задачей.
 
+## Что нужно на машине
+
+Python 3 с `openpyxl` (`pip install openpyxl`) и LibreOffice (`soffice` в PATH) —
+им `xm.save` и `check.py` пересчитывают формулы. Скрипты лежат в `scripts/`
+рядом с этим файлом; запускай их по полному пути к папке скилла.
+
 ## Порядок работы
 
 1. **Уточни, если не сказано:** ФИО, группа/класс, номер варианта, условие.
@@ -142,7 +148,7 @@ description: Оформление работ по математике в Excel 
 ## API `scripts/xlmath.py`
 
 ```python
-import sys; sys.path.insert(0, "/home/user/bbb/.claude/skills/excel-math/scripts")
+import sys; sys.path.insert(0, "<папка скилла>/scripts")   # путь к этой папке на машине
 import xlmath as xm
 
 wb = xm.new_book(author="Иванов И.И.")          # seed=None -> новые «привычки» каждый раз
