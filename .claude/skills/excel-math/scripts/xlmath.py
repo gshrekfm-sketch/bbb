@@ -25,6 +25,7 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.cell.rich_text import CellRichText, TextBlock
 from openpyxl.cell.text import InlineFont
 from openpyxl.chart import BarChart, Reference, ScatterChart, Series
+from openpyxl.chart.shapes import GraphicalProperties
 from openpyxl.chart.text import RichText, Text
 from openpyxl.chart.title import Title
 from openpyxl.drawing.text import (CharacterProperties, Font as DrawingFont, Paragraph,
@@ -39,6 +40,7 @@ FONT = dict(name="Calibri", size=11)
 BOLD = Font(bold=True, **FONT)
 DEFAULT_WIDTH = 8.43
 CHART_FONT = "Times New Roman"
+SERIES_COLOR = "004586"   # first colour of the default LibreOffice Calc palette
 
 _MARK = re.compile(r"([_^])(\{[^}]*\}|-?[0-9A-Za-zА-Яа-я]+)")
 
@@ -236,6 +238,20 @@ def _titles(ch, title, x_title, y_title, size=14, axis_size=12):
     ch.legend = None                      # one series: legend repeats the title
 
 
+def _plain_look(ws, ch):
+    """
+    What a chart looks like when a person just clicks through the wizard:
+    horizontal gridlines only (no "checkered" grid), axes on auto scale,
+    default colour, size dragged by eye rather than a round number.
+    """
+    ch.x_axis.majorGridlines = None
+    ch.x_axis.minorGridlines = None
+    ch.y_axis.minorGridlines = None
+    rng = _habits(ws)["rng"]
+    ch.width = round(rng.uniform(11, 15.5), 1)
+    ch.height = round(rng.uniform(8.5, 12), 1)
+
+
 def _ref(ws, rng):
     return Reference(ws, range_string=f"'{ws.title}'!{rng}")
 
@@ -247,7 +263,9 @@ def add_bar_chart(ws, cats, values, anchor, title=None, x_title=None, y_title=No
     s = Series(_ref(ws, values), title=name)
     ch.series.append(s)
     ch.set_categories(_ref(ws, cats))
+    s.graphicalProperties.solidFill = SERIES_COLOR
     _titles(ch, title, x_title, y_title)
+    _plain_look(ws, ch)
     ws.add_chart(ch, anchor)
     return ch
 
@@ -259,12 +277,20 @@ def add_scatter_chart(ws, x, y, anchor, title=None, x_title=None, y_title=None,
     ranges (polygon of frequencies, Gauss curve, graph of a function).
     """
     ch = ScatterChart()
-    ch.style = 2
+    ch.scatterStyle = "lineMarker"
     s = Series(_ref(ws, y), _ref(ws, x), title=name)
-    s.marker.symbol = "circle" if markers else "none"
-    s.smooth = False
+    s.graphicalProperties.line.solidFill = SERIES_COLOR
+    s.graphicalProperties.line.width = 28575          # 2,25 pt
+    if markers:
+        s.marker.symbol, s.marker.size = "square", 7
+        s.marker.graphicalProperties = GraphicalProperties(solidFill=SERIES_COLOR)
+        s.marker.graphicalProperties.line.solidFill = SERIES_COLOR
+    else:
+        s.marker.symbol = "none"
+    s.smooth = False                                  # a polyline, never a smoothed curve
     ch.series.append(s)
     _titles(ch, title, x_title, y_title)
+    _plain_look(ws, ch)
     ws.add_chart(ch, anchor)
     return ch
 

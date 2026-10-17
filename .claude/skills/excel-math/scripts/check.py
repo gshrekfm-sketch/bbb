@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
 
 from openpyxl import load_workbook
 from openpyxl.cell.rich_text import CellRichText
@@ -52,6 +53,24 @@ def shown_text(src, outdir):
         with open(os.path.join(outdir, "csv", name), encoding="utf-8") as fh:
             sheets[name[len(stem) + 1:-4]] = list(csv.reader(fh, delimiter=";"))
     return sheets
+
+
+def chart_issues(path):
+    """Things that make a chart look machine-made (see charts.md, «Вид графика»)."""
+    issues = []
+    with zipfile.ZipFile(path) as z:
+        for name in sorted(n for n in z.namelist() if re.match(r"xl/charts/chart\d+\.xml$", n)):
+            xml = z.read(name).decode("utf-8")
+            short = name.rsplit("/", 1)[1]
+            if len(re.findall(r"<(?:c:)?ser>", xml)) > 1:
+                issues.append(f"{short}: больше одного ряда")
+            if re.search(r'<(?:c:)?smooth val="(1|true)"', xml):
+                issues.append(f"{short}: сглаженная линия")
+            if re.search(r"<(?:c:)?legend>", xml):
+                issues.append(f"{short}: легенда")
+            if len(re.findall(r"<(?:c:)?majorGridlines", xml)) > 1 or re.search(r"<(?:c:)?minorGridlines", xml):
+                issues.append(f"{short}: сетка в клеточку (нужны только горизонтальные линии)")
+    return issues
 
 
 def main(path):
@@ -116,6 +135,9 @@ def main(path):
         share = 100 * n_formula // total if total else 0
         print(f"  формул: {n_formula} (с $: {n_abs}, с относительными: {n_rel}), "
               f"чисел-констант: {n_number} ({share}% формул)")
+    for issue in chart_issues(path):
+        warn += 1
+        print(f"  ГРАФИК {issue}")
     props = formulas.properties
     print(f"автор: {props.creator}, изменён: {props.lastModifiedBy}")
     print(f"ошибок: {bad}, замечаний: {warn}")

@@ -83,9 +83,9 @@ xm.add_scatter_chart(ws, x=t["x_i"], y=t["n_i"], anchor="A11",
                      title="Полигон частот", x_title="xi", y_title="ni", name="ni")
 xm.add_scatter_chart(ws, x=t["x_i"], y=t["w_i"], anchor="J11",
                      title="Полигон относительных частот", x_title="xi", y_title="wi", name="wi")
-xm.add_scatter_chart(ws, x=t["x_i"], y=t["n_i^{нак}"], anchor="A27",
+xm.add_scatter_chart(ws, x=t["x_i"], y=t["n_i^{нак}"], anchor="A37",
                      title="Кумулята частот", x_title="xi", y_title="ni нак", name="ni нак")
-xm.add_scatter_chart(ws, x=t["x_i"], y=t["w_i^{нак}"], anchor="J27",
+xm.add_scatter_chart(ws, x=t["x_i"], y=t["w_i^{нак}"], anchor="J37",
                      title="Кумулята относительных частот", x_title="xi", y_title="wi нак", name="wi нак")
 xm.fit_columns(ws)
 
@@ -111,7 +111,7 @@ xm.add_bar_chart(ws, cats=t["Интервал"], values=t["n_i"], anchor="A13",
                  title="Гистограмма частот", x_title="Интервалы", y_title="ni", name="ni")
 xm.add_bar_chart(ws, cats=t["Интервал"], values=t["w_i"], anchor="J13",
                  title="Гистограмма относительных частот", x_title="Интервалы", y_title="wi", name="wi")
-xm.add_scatter_chart(ws, x=c["x"], y=c["n_x^{нак}"], anchor="A29",
+xm.add_scatter_chart(ws, x=c["x"], y=c["n_x^{нак}"], anchor="A39",
                      title="Кумулята", x_title="x", y_title="ni нак", name="ni нак")
 xm.fit_columns(ws)
 
