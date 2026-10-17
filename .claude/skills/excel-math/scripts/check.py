@@ -1,6 +1,6 @@
 """
 Recalculate a workbook in LibreOffice (headless) and report what a teacher
-would see on opening it: formula errors, answer values, how much of the
+would see on opening it: formula errors, final values, how much of the
 sheet is formulas vs typed-in numbers, and things that give away a
 generated file (special symbols, rounding, fills, Insert > Table objects).
 
@@ -40,6 +40,7 @@ def main(path):
     for ws in formulas.worksheets:
         wv = values[ws.title]
         n_formula = n_number = n_abs = n_rel = 0
+        finals, last_label = [], ""
         print(f"== {ws.title}")
         if ws.tables:
             bad += 1
@@ -70,9 +71,12 @@ def main(path):
                     if got is None or any(str(got).startswith(e) for e in ERRORS):
                         bad += 1
                         print(f"  ОШИБКА {c.coordinate}: {ftext} -> {got}")
-                if isinstance(plain, str) and plain.strip().lower().startswith(("ответ", "проверка")):
-                    vals = [wv.cell(row=c.row, column=k).value for k in range(c.column + 1, c.column + 5)]
-                    print(f"  {c.coordinate} {plain} {[x for x in vals if x is not None]}")
+                if isinstance(plain, str) and not ftext:
+                    last_label = plain
+                if ftext:
+                    finals.append((c.coordinate, last_label, wv[c.coordinate].value))
+        for coord, label, val in finals[-3:]:
+            print(f"  итог {coord} ({label}): {val}")
         total = n_formula + n_number
         share = 100 * n_formula // total if total else 0
         print(f"  формул: {n_formula} (с $: {n_abs}, с относительными: {n_rel}), "

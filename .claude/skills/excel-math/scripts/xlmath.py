@@ -181,13 +181,6 @@ def array_formula(ws, ref, formula):
             c.border = BORDER
 
 
-def answer(ws, row, label, formula, col=1):
-    """'Ответ:' label with the value in the next cell. No fill, no frame."""
-    put(ws, f"{get_column_letter(col)}{row}", label, bold=_habits(ws)["label_bold"])
-    put(ws, f"{get_column_letter(col + 1)}{row}", formula)
-    return row + 1
-
-
 def add_scatter_chart(ws, x, y, anchor, title=None, x_title=None, y_title=None,
                       series=None, markers=False):
     """
