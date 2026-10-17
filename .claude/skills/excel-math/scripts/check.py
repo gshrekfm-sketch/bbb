@@ -66,8 +66,8 @@ def chart_issues(path):
                 issues.append(f"{short}: больше одного ряда")
             if re.search(r'<(?:c:)?smooth val="(1|true)"', xml):
                 issues.append(f"{short}: сглаженная линия")
-            if re.search(r"<(?:c:)?legend>", xml):
-                issues.append(f"{short}: легенда")
+            if not re.search(r'<(?:c:)?roundedCorners val="(0|false)"', xml):
+                issues.append(f"{short}: скруглённые углы (нужно roundedCorners=0)")
             if len(re.findall(r"<(?:c:)?majorGridlines", xml)) > 1 or re.search(r"<(?:c:)?minorGridlines", xml):
                 issues.append(f"{short}: сетка в клеточку (нужны только горизонтальные линии)")
     return issues

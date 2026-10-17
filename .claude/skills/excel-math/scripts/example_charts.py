@@ -49,7 +49,8 @@ gx, gy = gx[:-1], gy[:-1]
 xm.text(ws, 11, "для графика")
 g = xm.htable(ws, 12, 1, [("x", gx), ("F", gy)], n=len(gx))
 xm.add_scatter_chart(ws, x=g["x"], y=g["F"], anchor="A16",
-                     title="График функции распределения", x_title="x", y_title="F(x)", name="F(x)")
+                     title="График функции распределения", x_title="x", y_title="F(x)", name="F(x)",
+                     x_from_zero=False)
 xm.fit_columns(ws)
 
 # --------------------------------------------------------- пакет анализа --

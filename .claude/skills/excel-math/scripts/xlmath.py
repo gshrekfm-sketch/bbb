@@ -25,7 +25,10 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.cell.rich_text import CellRichText, TextBlock
 from openpyxl.cell.text import InlineFont
 from openpyxl.chart import BarChart, Reference, ScatterChart, Series
+from openpyxl.chart.axis import ChartLines
+from openpyxl.chart.legend import Legend
 from openpyxl.chart.shapes import GraphicalProperties
+from openpyxl.drawing.line import LineProperties
 from openpyxl.chart.text import RichText, Text
 from openpyxl.chart.title import Title
 from openpyxl.drawing.text import (CharacterProperties, Font as DrawingFont, Paragraph,
@@ -39,7 +42,9 @@ BORDER = Border(left=THIN, right=THIN, top=THIN, bottom=THIN)
 FONT = dict(name="Calibri", size=11)
 BOLD = Font(bold=True, **FONT)
 DEFAULT_WIDTH = 8.43
-CHART_FONT = "Times New Roman"
+CHART_FONT = None          # None = program default (Calibri / Liberation Sans); "Times New Roman" if required
+Y_TITLE_HORIZONTAL = False # True if the guidelines ask for a 0 deg Y-axis title
+GRID_COLOR = "B3B3B3"     # LibreOffice default grid / axis grey
 SERIES_COLOR = "004586"   # first colour of the default LibreOffice Calc palette
 
 _MARK = re.compile(r"([_^])(\{[^}]*\}|-?[0-9A-Za-zА-Яа-я]+)")
@@ -217,36 +222,57 @@ def array_formula(ws, ref, formula):
             c.border = BORDER
 
 
+def _rich(text, size):
+    cp = CharacterProperties(sz=size * 100, b=False, solidFill="000000")
+    if CHART_FONT:
+        cp.latin = DrawingFont(typeface=CHART_FONT)
+    return cp, Paragraph(pPr=ParagraphProperties(defRPr=cp),
+                         r=[RegularTextRun(rPr=cp, t=text)] if text is not None else [])
+
+
 def _title(text, size, horizontal=False):
     text = re.sub(r"[_^{}]", "", text)   # chart titles are plain text: w_i -> wi
-    cp = CharacterProperties(latin=DrawingFont(typeface=CHART_FONT), sz=size * 100, b=False)
-    para = Paragraph(pPr=ParagraphProperties(defRPr=cp), r=[RegularTextRun(rPr=cp, t=text)])
+    _, para = _rich(text, size)
     body = RichTextProperties(rot=0, vert="horz") if horizontal else RichTextProperties()
     return Title(tx=Text(rich=RichText(bodyPr=body, p=[para])), overlay=False)
 
 
-def _titles(ch, title, x_title, y_title, size=14, axis_size=12):
-    """Times New Roman titles; the Y-axis title stands horizontally (0 deg)."""
+def _text_props(size):
+    _, para = _rich(None, size)
+    return RichText(bodyPr=RichTextProperties(), p=[para])
+
+
+def _line(color, width=9360):
+    return GraphicalProperties(ln=LineProperties(solidFill=color, w=width))
+
+
+def _default_look(ws, ch, title, x_title, y_title, name):
+    """
+    A chart as LibreOffice Calc draws it straight from the wizard: square
+    corners, white area without a frame, light-grey horizontal gridlines
+    only, grey axis lines, default font, title 13 pt, axis titles 9 pt,
+    Y-axis title turned 90 deg, legend with the series name on the right.
+    Size is dragged by eye, not a round number.
+    """
+    ch.roundedCorners = False
+    ch.graphical_properties = GraphicalProperties(solidFill="FFFFFF", ln=LineProperties(noFill=True))
+    ch.plot_area.graphicalProperties = GraphicalProperties(noFill=True, ln=LineProperties(noFill=True))
     if title:
-        ch.title = _title(title, size)
-    if x_title:
-        ch.x_axis.title = _title(x_title, axis_size)
-    if y_title:
-        ch.y_axis.title = _title(y_title, axis_size, horizontal=True)
-    ch.x_axis.delete = False
-    ch.y_axis.delete = False
-    ch.legend = None                      # one series: legend repeats the title
-
-
-def _plain_look(ws, ch):
-    """
-    What a chart looks like when a person just clicks through the wizard:
-    horizontal gridlines only (no "checkered" grid), axes on auto scale,
-    default colour, size dragged by eye rather than a round number.
-    """
+        ch.title = _title(title, 13)
+    for axis, label in ((ch.x_axis, x_title), (ch.y_axis, y_title)):
+        axis.delete = False
+        axis.title = _title(label, 9, horizontal=Y_TITLE_HORIZONTAL and axis is ch.y_axis) if label else None
+        axis.graphicalProperties = _line(GRID_COLOR)
+        axis.txPr = _text_props(10)
+        axis.majorTickMark = axis.minorTickMark = "none"
+        axis.minorGridlines = None
     ch.x_axis.majorGridlines = None
-    ch.x_axis.minorGridlines = None
-    ch.y_axis.minorGridlines = None
+    ch.y_axis.majorGridlines = ChartLines(spPr=_line(GRID_COLOR))
+    if name:
+        ch.legend = Legend(legendPos="r", overlay=False)
+        ch.legend.txPr = _text_props(10)
+    else:
+        ch.legend = None
     rng = _habits(ws)["rng"]
     ch.width = round(rng.uniform(11, 15.5), 1)
     ch.height = round(rng.uniform(8.5, 12), 1)
@@ -260,37 +286,39 @@ def add_bar_chart(ws, cats, values, anchor, title=None, x_title=None, y_title=No
     """Histogram the way the guidelines build it: Column -> Normal, one series."""
     ch = BarChart()
     ch.type, ch.grouping = "col", "clustered"
+    ch.gapWidth, ch.overlap = 100, 0
     s = Series(_ref(ws, values), title=name)
+    s.graphicalProperties = GraphicalProperties(solidFill=SERIES_COLOR, ln=LineProperties(noFill=True))
     ch.series.append(s)
     ch.set_categories(_ref(ws, cats))
-    s.graphicalProperties.solidFill = SERIES_COLOR
-    _titles(ch, title, x_title, y_title)
-    _plain_look(ws, ch)
+    _default_look(ws, ch, title, x_title, y_title, name)
     ws.add_chart(ch, anchor)
     return ch
 
 
 def add_scatter_chart(ws, x, y, anchor, title=None, x_title=None, y_title=None,
-                      name=None, markers=True):
+                      name=None, markers=True, x_from_zero=True):
     """
     XY (scatter) -> Lines and points, exactly one series with explicit X and Y
     ranges (polygon of frequencies, Gauss curve, graph of a function).
+    x_from_zero: X axis starts at 0 like Excel's auto scale does for data such
+    as 17..30; pass False when x can be negative (F(x), functions).
     """
     ch = ScatterChart()
     ch.scatterStyle = "lineMarker"
     s = Series(_ref(ws, y), _ref(ws, x), title=name)
-    s.graphicalProperties.line.solidFill = SERIES_COLOR
-    s.graphicalProperties.line.width = 28575          # 2,25 pt
+    s.graphicalProperties = GraphicalProperties(ln=LineProperties(solidFill=SERIES_COLOR, w=28440))
     if markers:
         s.marker.symbol, s.marker.size = "square", 7
-        s.marker.graphicalProperties = GraphicalProperties(solidFill=SERIES_COLOR)
-        s.marker.graphicalProperties.line.solidFill = SERIES_COLOR
+        s.marker.graphicalProperties = GraphicalProperties(solidFill=SERIES_COLOR,
+                                                           ln=LineProperties(solidFill=SERIES_COLOR))
     else:
         s.marker.symbol = "none"
     s.smooth = False                                  # a polyline, never a smoothed curve
     ch.series.append(s)
-    _titles(ch, title, x_title, y_title)
-    _plain_look(ws, ch)
+    _default_look(ws, ch, title, x_title, y_title, name)
+    if x_from_zero:
+        ch.x_axis.scaling.min = 0
     ws.add_chart(ch, anchor)
     return ch
 
