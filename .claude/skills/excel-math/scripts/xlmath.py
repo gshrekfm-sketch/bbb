@@ -99,6 +99,8 @@ def _fill(formula, ctx):
 
 def put(ws, ref, value, bold=False, border=False):
     """Write a label (with markup) or a formula/number into one cell."""
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)                     # 1.0 is typed as 1
     cell = ws[ref]
     cell.value = rich(value, bold)
     if bold and not isinstance(cell.value, CellRichText):

@@ -6,6 +6,7 @@ generated file (special symbols, rounding, fills, Insert > Table objects).
 
 usage: python3 check.py work.xlsx
 """
+import csv
 import os
 import re
 import shutil
@@ -21,6 +22,9 @@ ERRORS = ("#DIV/0!", "#NAME?", "#VALUE!", "#REF!", "#N/A", "#NUM!", "#NULL!", "E
 # Characters a student doesn't type from the keyboard into Excel cells
 SYMBOLS = set("≈≤≥≠∫∑ΣΔδ√·×÷→←⇒∞±πλμσ—–…⁰¹²³⁴⁵⁶⁷⁸⁹⁻₀₁₂₃₄₅₆₇₈₉ᵢₙ«»∈∀∃")
 ROUNDING = re.compile(r"\b(ROUND|ROUNDUP|ROUNDDOWN|MROUND|TRUNC|FIXED|TEXT|INT)\s*\(", re.I)
+# A shown number ending in a padding zero: 1,0000000000 or 0,1000000000
+TRAILING_ZERO = re.compile(r"^-?\d+[.,]\d*0$")
+UTF8 = dict(os.environ, LANG="C.UTF-8", LC_ALL="C.UTF-8")
 
 
 def recalc(path, outdir):
@@ -32,13 +36,30 @@ def recalc(path, outdir):
     return os.path.join(outdir, "out", os.path.basename(src))
 
 
+def shown_text(src, outdir):
+    """Cell text as displayed (number formats applied), per sheet, via CSV export."""
+    subprocess.run(["soffice", "--headless", "--convert-to",
+                    "csv:Text - txt - csv (StarCalc):59,34,76,1,,0,false,true,true,false,false,-1",
+                    "--outdir", os.path.join(outdir, "csv"), src],
+                   check=True, capture_output=True, timeout=120, env=UTF8)
+    stem = os.path.splitext(os.path.basename(src))[0]
+    sheets = {}
+    for name in os.listdir(os.path.join(outdir, "csv")):
+        with open(os.path.join(outdir, "csv", name), encoding="utf-8") as fh:
+            sheets[name[len(stem) + 1:-4]] = list(csv.reader(fh, delimiter=";"))
+    return sheets
+
+
 def main(path):
     formulas = load_workbook(path, rich_text=True)
     with tempfile.TemporaryDirectory() as tmp:
-        values = load_workbook(recalc(path, tmp), data_only=True)
+        out = recalc(path, tmp)
+        values = load_workbook(out, data_only=True)
+        shown = shown_text(out, tmp)
     bad = warn = 0
     for ws in formulas.worksheets:
         wv = values[ws.title]
+        sv = shown.get(ws.title, [])
         n_formula = n_number = n_abs = n_rel = 0
         finals, last_label = [], ""
         print(f"== {ws.title}")
@@ -51,6 +72,10 @@ def main(path):
                 ftext = v.text if isinstance(v, ArrayFormula) else v if isinstance(v, str) and v.startswith("=") else None
                 plain = "".join(str(b) for b in v) if isinstance(v, CellRichText) else v
                 n_number += isinstance(v, (int, float)) and not isinstance(v, bool)
+                txt = sv[c.row - 1][c.column - 1] if c.row <= len(sv) and c.column <= len(sv[c.row - 1]) else ""
+                if (ftext or isinstance(v, (int, float))) and TRAILING_ZERO.match(txt):
+                    warn += 1
+                    print(f"  ЛИШНИЕ НУЛИ {c.coordinate}: {txt}")
                 if c.fill is not None and c.fill.fill_type:
                     warn += 1
                     print(f"  ЗАЛИВКА {c.coordinate}")
