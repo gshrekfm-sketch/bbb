@@ -29,6 +29,8 @@ TRAILING_ZERO = re.compile(r"^-?\d+[.,](\d*0)?$")
 TOO_LONG = re.compile(r"^-?\d+[.,]\d{5,}$")
 ALLOWED_FORMATS = {"General", "0.####", "0.0###", "0.00%"}   # 0.00%: Пакет анализа
 DOT_NUMBER = re.compile(r"\d\.\d")
+# Conclusions are never written (the user's rule)
+CONCLUSION = re.compile(r"^\s*(вывод|так как|поскольку|таким образом|следовательно|итак|можно сделать|можно заключить)", re.I)
 UTF8 = dict(os.environ, LANG="C.UTF-8", LC_ALL="C.UTF-8")
 
 
@@ -102,6 +104,9 @@ def main(path):
                 if (ftext or isinstance(v, (int, float))) and TOO_LONG.match(txt):
                     warn += 1
                     print(f"  ЛИШНИЕ ЗНАКИ {c.coordinate}: {txt} (максимум 4 после запятой)")
+                if isinstance(plain, str) and not ftext and CONCLUSION.search(plain):
+                    bad += 1
+                    print(f"  ВЫВОД {c.coordinate}: {plain!r} (выводы не пишутся)")
                 if isinstance(plain, str) and not ftext and DOT_NUMBER.search(plain):
                     warn += 1
                     print(f"  ТОЧКА В ЧИСЛЕ {c.coordinate}: {plain!r} (в тексте пиши запятую)")
