@@ -7,7 +7,7 @@ import json
 import os
 import sys
 
-from actions import DANGEROUS, Ask, execute
+from actions import DANGEROUS, DOMAIN, Ask, execute
 from data import LABELS, TITLES, build
 from model import IntentNet
 
@@ -84,6 +84,8 @@ def main():
             p = net.predict(text)
             i = int(p.argmax())
             intent, conf = net.labels[i], p[i]
+            if DOMAIN.search(text.lower()):  # назван адрес сайта — это точно «открыть сайт»
+                intent, conf = "open_site", 1.0
             last = text
             if conf < THRESHOLD:
                 print(f"Не уверена, что поняла ({TITLES[intent]}, {conf:.0%}). Скажи «не то», чтобы я научилась.")
