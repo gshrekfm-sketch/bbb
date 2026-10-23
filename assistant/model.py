@@ -8,8 +8,8 @@ import re
 import numpy as np
 
 BUCKETS = 1 << 15
-EMB = 48
-HID = 64
+EMB = 64
+HID = 128
 
 
 def tokenize(text):

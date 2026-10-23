@@ -1,19 +1,21 @@
-"""Ассистент без интернета. Запуск: python assistant.py [--dry] [--retrain]
+"""Ассистент без интернета. Запуск: python assistant.py [--dry] [--retrain] [--count]
 
 --dry      только показывать, что было бы выполнено
 --retrain  переобучить нейросеть заново
+--count    сколько команд знает ассистент
 """
+import difflib
 import json
 import os
 import sys
 
-from actions import DANGEROUS, DOMAIN, Ask, execute
-from data import LABELS, TITLES, build
-from model import IntentNet
+from actions import DANGEROUS, DOMAIN, Ask, execute, is_command, refine
+from data import LABELS, TITLES, build, command_count
+from model import IntentNet, tokenize
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODEL, USER = os.path.join(HERE, "model.npz"), os.path.join(HERE, "user_phrases.json")
-THRESHOLD = 0.6
+THRESHOLD = 0.65
 CANCEL = {"отмена", "не надо", "ничего", "забудь", "стоп", "отменить"}
 WRONG = {"не то", "неправильно", "ты ошиблась", "ошибка", "не так"}
 
@@ -30,16 +32,30 @@ def train():
     return net
 
 
+def find_label(query):
+    """Найти команды по описанию: 'ярче' -> [('brightness_up', 'ярче'), ...]"""
+    q = tokenize(query)
+    scored = []
+    for label in LABELS:
+        t = tokenize(TITLES.get(label, label))
+        s = sum(max((difflib.SequenceMatcher(None, a, b).ratio() for b in t), default=0) for a in q) / max(len(q), 1)
+        scored.append((s, label))
+    return [(l, TITLES.get(l, l)) for s, l in sorted(scored, reverse=True)[:5]]
+
+
 def teach(net, text):
-    """Спросить, какой команде соответствует фраза, запомнить и переобучиться."""
-    cmds = [l for l in net.labels if l != "none"]
-    for n, l in enumerate(cmds, 1):
-        print(f"  {n:2}. {TITLES[l]}", end="\n" if n % 3 == 0 else "")
-    print("\n   0. это не команда")
-    ans = input("номер (Enter — пропустить): ").strip()
-    if not ans.isdigit() or int(ans) > len(cmds):
+    """Спросить, что должна делать фраза, запомнить и переобучиться."""
+    print("Что это должно делать? Опиши коротко (например: «ярче», «таймер», «открыть сайт»).")
+    q = input("> ").strip()
+    if not q:
         return net
-    label = "none" if ans == "0" else cmds[int(ans) - 1]
+    options = find_label(q) + [("none", "это не команда")]
+    for n, (_, title) in enumerate(options, 1):
+        print(f"  {n}. {title}")
+    ans = input("номер (Enter — пропустить): ").strip()
+    if not ans.isdigit() or not 1 <= int(ans) <= len(options):
+        return net
+    label = options[int(ans) - 1][0]
     json.dump(load_user() + [[text, label]], open(USER, "w", encoding="utf-8"), ensure_ascii=False)
     print("Запомнила, переобучаюсь...")
     net = train()
@@ -47,7 +63,7 @@ def teach(net, text):
     return net
 
 
-def run(net, intent, text, dry):
+def run(intent, text, dry):
     """Выполнить команду (с подтверждением для опасных). Возвращает ответ."""
     if intent in DANGEROUS and input("Точно? (да/нет): ").strip().lower() not in ("да", "yes", "y"):
         return "Отменено."
@@ -55,12 +71,15 @@ def run(net, intent, text, dry):
 
 
 def main():
+    if "--count" in sys.argv:
+        print(f"Команд: {command_count()}; классов нейросети: {len(LABELS)}")
+        return
     dry, retrain = "--dry" in sys.argv, "--retrain" in sys.argv
     net = None if retrain or not os.path.exists(MODEL) else IntentNet.load(MODEL)
     if net is None or net.labels != LABELS:  # нет модели или набор команд изменился
-        print("Обучаю нейросеть (около 15 секунд)...")
+        print("Обучаю нейросеть (около минуты)...")
         net = train()
-    print("Говори по-человечески (текстом). Скажи «что ты умеешь» или «пока».")
+    print(f"Знаю {command_count()} команд. Говори по-человечески (текстом). «Что ты умеешь» — список, «пока» — выход.")
     pending, last = None, None
     while True:
         try:
@@ -79,25 +98,28 @@ def main():
             if text.lower() in CANCEL:
                 print("Хорошо, отмена.")
                 continue
-            reply = run(net, intent, text, dry)
+            reply = run(intent, text, dry)
         else:
             p = net.predict(text)
             i = int(p.argmax())
             intent, conf = net.labels[i], p[i]
+            last = text
             if DOMAIN.search(text.lower()):  # назван адрес сайта — это точно «открыть сайт»
                 intent, conf = "open_site", 1.0
-            last = text
+            intent = refine(intent, text)
+            if conf >= THRESHOLD and not is_command(intent, text):  # слова похожи на команду, но это обычная речь
+                intent = "none"
             if conf < THRESHOLD:
-                print(f"Не уверена, что поняла ({TITLES[intent]}, {conf:.0%}). Скажи «не то», чтобы я научилась.")
+                print(f"Не уверена, что поняла ({TITLES.get(intent, intent)}, {conf:.0%}). Скажи «не то», чтобы я научилась.")
                 continue
             if intent == "none":
                 print("Это не похоже на команду.")
                 continue
-            reply = run(net, intent, text, dry)
+            reply = run(intent, text, dry)
         print(reply)
         if isinstance(reply, Ask):
             pending = reply.intent
-        elif intent == "bye":
+        elif intent in ("bye", "good_night"):
             break
 
 

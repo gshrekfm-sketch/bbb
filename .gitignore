@@ -6,3 +6,4 @@ __pycache__/
 *.pyc
 assistant/model.npz
 assistant/user_phrases.json
+assistant/*.txt
