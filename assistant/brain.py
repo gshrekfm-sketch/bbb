@@ -15,6 +15,7 @@ import urllib.request
 
 # Какая у тебя языковая модель — задаётся одной переменной окружения:
 #   ASSISTANT_ENCODER=ollama:bge-m3                      модель в Ollama (любая, умеющая эмбеддинги: bge-m3, nomic-embed-text...)
+#   ASSISTANT_ENCODER=hf:ai-forever/sbert_large_nlu_ru   модели Сбера и любые BERT-модели (папка или имя)
 #   ASSISTANT_ENCODER=st:/путь/к/папке/модели            локальная модель Hugging Face (sentence-transformers)
 #   ASSISTANT_ENCODER=st:paraphrase-multilingual-MiniLM-L12-v2
 #   ASSISTANT_LLM=ollama:qwen2.5:7b                      чат-модель: сама выбирает команду, когда сеть не уверена
@@ -55,6 +56,8 @@ def make_encoder(spec=None):
         return OllamaEncoder(name)
     if kind == "st":
         return SemanticEncoder(name)
+    if kind in ("hf", "sber"):  # обычная модель transformers, в т.ч. ai-forever/sbert_large_nlu_ru
+        return HFEncoder(name)
     raise ValueError(f"неизвестный тип модели: {kind}")
 
 
@@ -80,6 +83,32 @@ class LLMRouter:
             if re.search(rf"(?<![a-z_]){re.escape(l)}(?![a-z_])", ans):
                 return l
         return None
+
+
+class HFEncoder:
+    """Любая модель Hugging Face (папка или имя), в том числе модели Сбера: sbert_large_nlu_ru, ruBert, ruRoberta.
+    Вектор фразы = среднее по токенам (mean pooling), как в карточке sbert_large_nlu_ru.
+    Нужно: pip install torch transformers"""
+
+    def __init__(self, name, max_len=64):
+        import torch
+        from transformers import AutoModel, AutoTokenizer
+        self.name, self.max_len, self.torch = "hf:" + name, max_len, torch
+        self.tok = AutoTokenizer.from_pretrained(name)
+        self.model = AutoModel.from_pretrained(name).eval()
+        self.prefix = os.environ.get("ASSISTANT_PREFIX", "")  # для FRIDA: "paraphrase: "
+
+    def encode(self, texts):
+        torch, texts, out = self.torch, list(texts), []
+        with torch.no_grad():
+            for i in range(0, len(texts), 32):
+                enc = self.tok([self.prefix + t for t in texts[i:i + 32]], padding=True, truncation=True,
+                               max_length=self.max_len, return_tensors="pt")
+                h = self.model(**enc).last_hidden_state
+                m = enc["attention_mask"].unsqueeze(-1).to(h.dtype)
+                v = (h * m).sum(1) / m.sum(1).clamp(min=1e-9)
+                out.append(torch.nn.functional.normalize(v, dim=1).numpy())
+        return np.concatenate(out).astype(np.float32)
 
 
 class SemanticEncoder:
