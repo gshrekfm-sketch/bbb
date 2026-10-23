@@ -4,3 +4,5 @@ topics/*/voice.wav
 topics/*/_tts_tmp/
 __pycache__/
 *.pyc
+assistant/model.npz
+assistant/user_phrases.json
