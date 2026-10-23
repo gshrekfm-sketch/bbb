@@ -14,13 +14,15 @@ import sys
 
 from actions import DANGEROUS, DOMAIN, Ask, execute, is_command, refine
 from data import LABELS, TITLES, build, command_count
-from brain import DEFAULT_LLM, Brain, LLMRouter, train_semantic
+from registry import APPS, SITES
+from brain import DEFAULT_LLM, LLM, Brain, train_semantic
 from model import IntentNet, tokenize
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODEL, USER = os.path.join(HERE, "model.npz"), os.path.join(HERE, "user_phrases.json")
 SEM = os.path.join(HERE, "semantic.npz")
 THRESHOLD = 0.65
+STRONG = 0.9  # выше этой уверенности фраза считается прямой командой и модель не нужна
 CANCEL = {"отмена", "не надо", "ничего", "забудь", "стоп", "отменить"}
 WRONG = {"не то", "неправильно", "ты ошиблась", "ошибка", "не так"}
 
@@ -74,6 +76,19 @@ def teach(net, text):
     return net
 
 
+def classify(net, text):
+    """-> (команда, уверенность) с защитой от ложных срабатываний."""
+    p = net.predict(text)
+    i = int(p.argmax())
+    intent, conf = net.labels[i], float(p[i])
+    if DOMAIN.search(text.lower()):  # назван адрес сайта — это точно «открыть сайт»
+        return "open_site", 1.0
+    intent = refine(intent, text)
+    if conf >= THRESHOLD and not is_command(intent, text):  # слова похожи на команду, но это обычная речь
+        return "none", conf
+    return intent, conf
+
+
 def run(intent, text, dry):
     """Выполнить команду (с подтверждением для опасных). Возвращает ответ."""
     if intent in DANGEROUS and input("Точно? (да/нет): ").strip().lower() not in ("да", "yes", "y"):
@@ -101,10 +116,12 @@ def main():
     router = None
     if DEFAULT_LLM:
         try:
-            router = LLMRouter(TITLES)
+            menu = "\n".join(f"- {t}" for l, t in TITLES.items() if l != "none" and not l.startswith(("key_", "good_", "mood_")))
+            known = "Известные программы: " + ", ".join(APPS) + ".\nИзвестные сайты: " + ", ".join(SITES) + "."
+            router = LLM(menu=menu, known=known)
         except ValueError as e:
             print(e)
-    print(f"Знаю {command_count()} команд (мозг: {net.mode}{' + чат-модель' if router else ''}). Говори по-человечески (текстом). «Что ты умеешь» — список, «пока» — выход.")
+    print(f"Знаю {command_count()} команд (мозг: {net.mode}{' + языковая модель' if router else ''}). Говори по-человечески (текстом). «Что ты умеешь» — список, «пока» — выход.")
     pending, last = None, None
     while True:
         try:
@@ -125,26 +142,22 @@ def main():
                 continue
             reply = run(intent, text, dry)
         else:
-            p = net.predict(text)
-            i = int(p.argmax())
-            intent, conf = net.labels[i], p[i]
+            intent, conf = classify(net, text)
             last = text
-            if DOMAIN.search(text.lower()):  # назван адрес сайта — это точно «открыть сайт»
-                intent, conf = "open_site", 1.0
-            intent = refine(intent, text)
-            if conf >= THRESHOLD and not is_command(intent, text):  # слова похожи на команду, но это обычная речь
-                intent = "none"
-            if conf < THRESHOLD and router:  # собственная сеть не уверена — спрашиваем языковую модель
+            if router and not (conf >= STRONG and intent != "none"):  # не прямая команда — пусть модель поймёт, чего хочет человек
                 try:
-                    guess = router.ask(text)
+                    said = router.understand(text)
                 except Exception as e:
-                    guess = None
-                    print(f"(чат-модель недоступна: {type(e).__name__})")
-                if guess == "none":
-                    print("Это не похоже на команду.")
+                    said = None
+                    print(f"(языковая модель недоступна: {type(e).__name__})")
+                if said == "none":
+                    print("Это не просьба что-то сделать.")
                     continue
-                if guess in LABELS and is_command(refine(guess, text), text):
-                    intent, conf = refine(guess, text), 1.0
+                if said:
+                    i2, c2 = classify(net, said)
+                    if c2 >= THRESHOLD and i2 != "none":
+                        print(f"(понял так: «{said}»)")
+                        intent, conf, text = i2, c2, said
             if conf < THRESHOLD:
                 print(f"Не уверена, что поняла ({TITLES.get(intent, intent)}, {conf:.0%}). Скажи «не то», чтобы я научилась.")
                 continue

@@ -5,6 +5,9 @@
     сеть узнаёт тип команды, а какой именно сайт или программа — определяет справочник registry.py;
   * одиночные команды (громкость, таймер, горячие клавиши, болтовня...): каждая — свой класс.
 """
+import hashlib
+import json
+import os
 import random
 
 from phrases import STATIC
@@ -105,28 +108,29 @@ def _aliases(table):
     return [a for v in table.values() for a in v[0]]
 
 
-APP_AL, SITE_AL, SET_AL, FOLD_AL = (_aliases(t) for t in (APPS, SITES, SETTINGS, FOLDERS))
-TARGET_AL = _aliases(SEARCH_ON)
+ALL_POOLS = {"OPEN": OPEN, "SEARCH": SEARCH, "CLOSE": CLOSE, "APP_AL": _aliases(APPS), "SITE_AL": _aliases(SITES),
+             "SET_AL": _aliases(SETTINGS), "FOLD_AL": _aliases(FOLDERS), "TARGET_AL": _aliases(SEARCH_ON)}
+CTX = dict(ALL_POOLS)  # текущие пулы (build подменяет их под train/dev/all)
 
 
 def _search_on(r):
-    s, q, t = r.choice(SEARCH), r.choice(QUERY), r.choice(TARGET_AL)
+    s, q, t = r.choice(CTX['SEARCH']), r.choice(QUERY), r.choice(CTX['TARGET_AL'])
     return r.choice([f"{s} {q}", f"{s} {q}", f"{s} {q} {r.choice(['в', 'на'])} {t}", f"{s} {r.choice(['в', 'на'])} {t} {q}",
                      f"{r.choice(['посмотри', 'ищи', 'поищи'])} {r.choice(['в', 'на'])} {t} {q}"])
 
 
 FAMILIES = {
-    "open_site": lambda r: f"{r.choice(OPEN + ['мне надо в', 'надо зайти в', 'надо проверить', 'проверить', 'хочу посидеть в', 'посмотреть', 'сходи на', 'перейди на', 'загляни на'])} {r.choice(SITE_AL)}",
-    "open_app": lambda r: f"{r.choice(OPEN)} {r.choice(APP_AL)}",
-    "open_setting": lambda r: f"{r.choice(OPEN + ['настрой', 'покажи', 'хочу поменять', 'перейди в', 'где найти'])} {r.choice(SET_AL)}",
-    "open_folder": lambda r: f"{r.choice(OPEN + ['покажи папку', 'открой папку', 'где лежат', 'где мои'])} {r.choice(FOLD_AL)}",
+    "open_site": lambda r: f"{r.choice(CTX['OPEN'] + ['мне надо в', 'надо зайти в', 'надо проверить', 'проверить', 'хочу посидеть в', 'посмотреть', 'сходи на', 'перейди на', 'загляни на'])} {r.choice(CTX['SITE_AL'])}",
+    "open_app": lambda r: f"{r.choice(CTX['OPEN'])} {r.choice(CTX['APP_AL'])}",
+    "open_setting": lambda r: f"{r.choice(CTX['OPEN'] + ['настрой', 'покажи', 'хочу поменять', 'перейди в', 'где найти'])} {r.choice(CTX['SET_AL'])}",
+    "open_folder": lambda r: f"{r.choice(CTX['OPEN'] + ['покажи папку', 'открой папку', 'где лежат', 'где мои'])} {r.choice(CTX['FOLD_AL'])}",
     "search_on": _search_on,
-    "close_app": lambda r: f"{r.choice(CLOSE)} {r.choice(APP_AL)}",
+    "close_app": lambda r: f"{r.choice(CTX['CLOSE'])} {r.choice(CTX['APP_AL'])}",
 }
 
 # ------------------------------------------------------------------ одиночные шаблонные команды
 SINGLE_GEN = {
-    "open_browser": lambda r: f"{r.choice(OPEN)} {r.choice(['браузер', 'интернет', 'инет', 'сеть', 'веб', 'обозреватель', 'выйти в интернет', 'выход в сеть', 'браузер по умолчанию'])}",
+    "open_browser": lambda r: f"{r.choice(CTX['OPEN'])} {r.choice(['браузер', 'интернет', 'инет', 'сеть', 'веб', 'обозреватель', 'выйти в интернет', 'выход в сеть', 'браузер по умолчанию'])}",
     "timer": lambda r: r.choice(["поставь таймер на {n} {u}", "таймер на {n} {u}", "засеки {n} {u}", "заведи таймер на {n} {u}",
                                  "отсчитай {n} {u}", "таймер {n} {u}", "обратный отсчет {n} {u}"]).format(n=_num(r), u=_unit_time(r)),
     "remind": lambda r: r.choice(["напомни через {n} {u} {t}", "напомни мне {t} через {n} {u}", "через {n} {u} напомни {t}",
@@ -162,8 +166,6 @@ def _static_gen(phrases):
     return lambda r: r.choice(phrases)
 
 
-SINGLES = {k: _static_gen(v) for k, v in STATIC.items()}
-SINGLES.update(SINGLE_GEN)
 _CHAT_FILL = ["сегодня", "очень", "что-то", "опять", "немного", "как-то", "прямо"]
 
 
@@ -176,16 +178,54 @@ def _chat_gen(phrases):
     return make
 
 
+PHRASES = dict(STATIC)  # id -> готовые фразы
+CHATTY = set(SMALLTALK)
 for _id, (_ph, _) in SMALLTALK.items():
-    SINGLES[_id] = _chat_gen(_ph)
+    PHRASES[_id] = _ph
 for _id, (_ph, _) in SHORTCUTS.items():
-    SINGLES["key_" + _id] = _static_gen(_ph)
+    PHRASES["key_" + _id] = _ph
+TEMPLATED = set(SINGLE_GEN)  # эти генерируются шаблонами, готовых фраз нет
+PHRASES = {k: v for k, v in PHRASES.items() if k not in TEMPLATED}
 
-# "none" всегда последний: готовые фразы + сгенерированная бытовая речь и бессмыслица
+# Непрямые формулировки, придуманные языковой моделью (python generate_data.py): «ничего не слышно» -> громче
+GENERATED_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "generated.json")
+if os.path.exists(GENERATED_PATH):
+    for _k, _v in json.load(open(GENERATED_PATH, encoding="utf-8")).items():
+        if _k in PHRASES:
+            PHRASES[_k] = list(dict.fromkeys(PHRASES[_k] + _v))
+
+SINGLES = {k: None for k in list(PHRASES) + list(SINGLE_GEN)}
 _none_static = STATIC["none"]
-_none = SINGLES.pop("none")
+SINGLES.pop("none")
 LABELS = list(FAMILIES) + list(SINGLES) + ["none"]
-SINGLES["none"] = lambda r: r.choice(_none_static) if r.random() < 0.3 else _negative(r)
+
+
+def _held(p):
+    """Каждая 4-я фраза (по хэшу) прячется от обучения и идёт в проверку."""
+    return int(hashlib.md5(p.encode()).hexdigest(), 16) % 4 == 0
+
+
+def _split(items, split):
+    if split == "all" or len(items) < 5:
+        return list(items) if split != "dev" or len(items) >= 5 else []
+    held = [x for x in items if _held(x)]
+    return held if split == "dev" else [x for x in items if not _held(x)]
+
+
+def _make_generators(split):
+    gens = {}
+    for k, ph in PHRASES.items():
+        pool = _split(ph, split)
+        if k == "none":
+            continue
+        if pool:
+            gens[k] = _chat_gen(pool) if k in CHATTY else _static_gen(pool)
+    for k, g in SINGLE_GEN.items():
+        gens[k] = g
+    none_pool = _split(_none_static, split)
+    gens["none"] = (lambda r: r.choice(none_pool) if none_pool and r.random() < 0.3 else _negative(r))
+    return gens
+
 
 TITLES = {
     "open_site": "открыть сайт", "open_app": "открыть программу", "open_setting": "открыть настройки",
@@ -248,8 +288,13 @@ def augment(text, rng):
     return " ".join(w)
 
 
-def build(extra=None, per_single=90, per_family=800, seed=1):
+def build(extra=None, split="all", per_single=90, per_family=800, per_none=2500, seed=1):
+    """split: "all" — всё для итогового обучения; "train" / "dev" — честная проверка: 1/4 фраз, глаголов и
+    названий сайтов/программ прячется от обучения и появляется только в dev."""
     rng = random.Random(seed)
+    for k, full in ALL_POOLS.items():
+        CTX[k] = _split(full, split) or full
+    gens = _make_generators(split)
     rows = []
 
     def add(label, make, n):
@@ -259,10 +304,14 @@ def build(extra=None, per_single=90, per_family=800, seed=1):
 
     for label, make in FAMILIES.items():
         add(label, make, per_family)
-    for label, make in SINGLES.items():
-        add(label, make, per_single if label != "none" else 2500)
+    for label in SINGLES:
+        if label in gens:
+            add(label, gens[label], per_single)
+    add("none", gens["none"], per_none)
     for text, label in (extra or []):  # фразы, которым пользователь научил ассистента
         for _ in range(30):
             rows.append((augment(text, rng) if rng.random() < 0.5 else text, label))
+    for k, full in ALL_POOLS.items():
+        CTX[k] = full
     rng.shuffle(rows)
     return [r[0] for r in rows], [r[1] for r in rows]

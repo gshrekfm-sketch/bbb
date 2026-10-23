@@ -17,8 +17,10 @@ class H(BaseHTTPRequestHandler):
                     v[int(hashlib.md5(t[i:i + 3].encode()).hexdigest(), 16) % 128] += 1
                 out.append(v.tolist())
             res = {"embeddings": out}
-        else:
-            res = {"response": "Думаю, это key_copy."}
+        elif "JSON-массив" in body["prompt"]:
+            res = {"response": 'Вот: ["ничего не слышу", "звук еле слышен", "уши не слышат", "а погромче нельзя"]'}
+        else:  # «понимание»: подставляем явную команду для известной нам фразы
+            res = {"response": "Команда: «открой калькулятор»." if "посчитать" in body["prompt"].rsplit("Человек:", 1)[-1] else "none"}
         data = json.dumps(res).encode()
         self.send_response(200); self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data)
 
@@ -37,6 +39,13 @@ head, enc = brain.train_semantic(X, y, LABELS, "/tmp/sem_test.npz", enc)
 loaded, warn = brain.Brain.load(IntentNet.load(MODEL), "/tmp/sem_test.npz", LABELS)
 assert warn is None and loaded.sem is not None, warn
 p = loaded.predict("скопируй это"); assert abs(p.sum() - 1) < 1e-6
-router = brain.LLMRouter(TITLES, "ollama:fake")
-assert router.ask("сделай копию") == "key_copy", router.ask("сделай копию")
-print("проводка языковой модели работает:", loaded.mode, "| роутер ->", router.ask("сделай копию"))
+llm = brain.LLM("ollama:fake", menu="- громче", known="")
+said = llm.understand("мне надо кое-что посчитать")
+assert said == "открой калькулятор", said
+assert llm.understand("вчера было весело") == "none"
+assert len(llm.paraphrases("громче", "сделай громче")) == 4
+from assistant import classify
+from actions import execute
+intent, conf = classify(IntentNet.load(MODEL), said)
+assert intent == "open_app", intent
+print("проводка языковой модели работает:", loaded.mode, "| «мне надо посчитать» ->", said, "->", intent, "|", execute(intent, said, dry=True))

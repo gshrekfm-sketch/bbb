@@ -61,28 +61,75 @@ def make_encoder(spec=None):
     raise ValueError(f"неизвестный тип модели: {kind}")
 
 
-class LLMRouter:
-    """Чат-модель выбирает команду по смыслу фразы. Вызывается, когда собственная сеть не уверена."""
+# Примеры того, как обычная речь превращается в явную команду. Модель видит их в запросе (few-shot).
+SHOTS = [
+    ("ничего не слышно", "сделай громче"), ("уши закладывает от звука", "сделай тише"),
+    ("тут слишком светло, ничего не видно на экране", "уменьши яркость"), ("глаза болят от этого экрана", "включи тёмную тему"),
+    ("надо что-то посчитать", "открой калькулятор"), ("мне нужно поработать с таблицами", "открой эксель"),
+    ("хочу написать курсовую", "открой ворд"), ("хочу посмотреть что-нибудь", "открой ютуб"),
+    ("хочу послушать музыку", "открой яндекс музыку"), ("надо написать другу", "открой телеграм"),
+    ("я отойду на обед", "заблокируй компьютер"), ("на сегодня хватит, пора спать", "выключи компьютер"),
+    ("завтра рано вставать", "поставь будильник на семь утра"), ("интересно, как варить борщ", "найди рецепт борща"),
+    ("не понимаю слово «бескомпромиссный»", "что значит слово бескомпромиссный"),
+    ("не хочу забыть позвонить маме через полчаса", "напомни через 30 минут позвонить маме"),
+    ("как проехать к вокзалу", "как доехать до вокзала"), ("надо не забыть купить хлеб", "добавь в список покупок хлеб"),
+    ("ой, закрыл не ту вкладку", "верни закрытую вкладку"), ("надо сохранить, что я сделал", "сохрани файл"),
+    ("хочу заснять то, что на экране", "сделай скриншот"), ("сколько там до нового года", "сколько дней до нового года"),
+    ("надо проверить, что пишут в почте", "открой почту"), ("мне надо в интернет", "открой браузер"),
+    ("мне жарко", "none"), ("я хочу пить кофе", "none"), ("вчера было весело", "none"),
+]
 
-    def __init__(self, titles, spec=None):
+
+class LLM:
+    """Чат-модель, которая превращает обычную речь в явную команду, понятную ассистенту.
+    ASSISTANT_LLM=ollama:<модель>                     модель в Ollama
+    ASSISTANT_LLM=openai:<модель>@http://host:port/v1  любой локальный сервер с API как у OpenAI (llama.cpp, LM Studio, vLLM)"""
+
+    def __init__(self, spec=None, menu="", known=""):
         spec = spec or DEFAULT_LLM
-        kind, _, self.model = spec.partition(":")
-        if kind != "ollama" or not self.model:
-            raise ValueError("ASSISTANT_LLM=ollama:<модель>")
-        self.labels = sorted((l for l in titles if l != "none"), key=len, reverse=True)
-        self.menu = "\n".join(f"{l}: {titles[l]}" for l in titles if l != "none")
+        kind, _, rest = spec.partition(":")
+        if kind not in ("ollama", "openai") or not rest:
+            raise ValueError("ASSISTANT_LLM=ollama:<модель> или openai:<модель>@http://host:port/v1")
+        self.kind = kind
+        self.model, _, base = rest.partition("@")
+        self.base = (base or "http://localhost:8080/v1").rstrip("/")
+        shots = "\n".join(f"Человек: {a}\nКоманда: {b}" for a, b in SHOTS)
+        self.head = ("Ты — слух голосового ассистента на компьютере. Человек говорит обычными словами, часто не называя действие "
+                     "прямо. Твоя задача — понять, чего он хочет, и записать ОДНУ короткую явную команду на русском, которую "
+                     "ассистент умеет выполнять. Если фраза не просит ничего сделать на компьютере — ответь none.\n\n"
+                     f"Что умеет ассистент:\n{menu}\n\n{known}\n\nПримеры:\n{shots}\n\n")
 
-    def ask(self, text):
-        prompt = ("Ты выбираешь команду для голосового ассистента на компьютере. Вот список команд (id: описание):\n"
-                  f"{self.menu}\n\nФраза пользователя: «{text}»\n"
-                  "Ответь ТОЛЬКО id одной подходящей команды. Если фраза не просьба что-то сделать — ответь none.")
-        r = _post(f"{OLLAMA}/api/generate", {"model": self.model, "prompt": prompt, "stream": False,
-                                             "options": {"temperature": 0, "num_predict": 20}})
-        ans = r.get("response", "").strip().lower()
-        for l in self.labels:  # длинные id первыми, чтобы key_copy не спутать с copy
-            if re.search(rf"(?<![a-z_]){re.escape(l)}(?![a-z_])", ans):
-                return l
-        return None
+    def complete(self, prompt, max_tokens=60):
+        if self.kind == "ollama":
+            r = _post(f"{OLLAMA}/api/generate", {"model": self.model, "prompt": prompt, "stream": False,
+                                                 "options": {"temperature": 0, "num_predict": max_tokens}})
+            return r.get("response", "")
+        headers = {"Content-Type": "application/json", "Authorization": "Bearer " + os.environ.get("OPENAI_API_KEY", "none")}
+        body = json.dumps({"model": self.model, "temperature": 0, "max_tokens": max_tokens,
+                           "messages": [{"role": "user", "content": prompt}]}).encode()
+        with urllib.request.urlopen(urllib.request.Request(self.base + "/chat/completions", body, headers), timeout=120) as r:
+            return json.loads(r.read())["choices"][0]["message"]["content"]
+
+    def understand(self, text):
+        """-> явная команда ('открой калькулятор'), 'none' или None, если модель ответила невнятно."""
+        out = self.complete(self.head + f"Человек: {text}\nКоманда:").strip()
+        line = out.splitlines()[0].strip() if out else ""
+        line = re.sub(r"^(команда\s*:)\s*", "", line, flags=re.I).strip(" «»\"'`.")
+        if not line or len(line) > 120:
+            return None
+        return "none" if line.lower().startswith(("none", "нет", "ничего")) else line
+
+    def paraphrases(self, title, example, n=25):
+        """Для обучения: n разных непрямых способов попросить про это. -> список строк."""
+        out = self.complete(
+            f"Голосовой ассистент умеет: «{title}» (например: «{example}»). Люди редко говорят командами — чаще описывают "
+            f"ситуацию, желание или проблему. Придумай {n} разных коротких реплик на русском (разговорных, со сленгом, "
+            "без повторов), после которых ассистент должен выполнить это действие. Верни только JSON-массив строк.", 1500)
+        m = re.search(r"\[.*\]", out, re.S)
+        try:
+            return [s.strip() for s in json.loads(m.group()) if isinstance(s, str) and 2 < len(s) < 100] if m else []
+        except ValueError:
+            return []
 
 
 class HFEncoder:
