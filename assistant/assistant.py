@@ -3,6 +3,9 @@
 --dry      только показывать, что было бы выполнено
 --retrain  переобучить нейросеть заново
 --count    сколько команд знает ассистент
+--semantic обучить семантическую голову поверх ТВОЕЙ языковой модели. Модель задаётся переменной окружения:
+           ASSISTANT_ENCODER=ollama:<модель>  или  st:<папка модели sentence-transformers>
+           ASSISTANT_LLM=ollama:<чат-модель>  (необязательно) — выбирает команду, когда сеть не уверена
 """
 import difflib
 import json
@@ -11,10 +14,12 @@ import sys
 
 from actions import DANGEROUS, DOMAIN, Ask, execute, is_command, refine
 from data import LABELS, TITLES, build, command_count
+from brain import DEFAULT_LLM, Brain, LLMRouter, train_semantic
 from model import IntentNet, tokenize
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODEL, USER = os.path.join(HERE, "model.npz"), os.path.join(HERE, "user_phrases.json")
+SEM = os.path.join(HERE, "semantic.npz")
 THRESHOLD = 0.65
 CANCEL = {"отмена", "не надо", "ничего", "забудь", "стоп", "отменить"}
 WRONG = {"не то", "неправильно", "ты ошиблась", "ошибка", "не так"}
@@ -58,7 +63,13 @@ def teach(net, text):
     label = options[int(ans) - 1][0]
     json.dump(load_user() + [[text, label]], open(USER, "w", encoding="utf-8"), ensure_ascii=False)
     print("Запомнила, переобучаюсь...")
-    net = train()
+    ngram = train()
+    if net.sem is not None:
+        X, y = build(extra=load_user())
+        head, _ = train_semantic(X, y, LABELS, SEM, net.encoder)
+        net = Brain(ngram, head, net.encoder)
+    else:
+        net = Brain(ngram)
     print("Готово. Повтори команду.")
     return net
 
@@ -75,11 +86,25 @@ def main():
         print(f"Команд: {command_count()}; классов нейросети: {len(LABELS)}")
         return
     dry, retrain = "--dry" in sys.argv, "--retrain" in sys.argv
+    if "--semantic" in sys.argv:
+        X, y = build(extra=load_user())
+        print("Загружаю языковую модель и обучаю семантическую голову (несколько минут)...")
+        train_semantic(X, y, LABELS, SEM)
+        print("Готово: semantic.npz")
     net = None if retrain or not os.path.exists(MODEL) else IntentNet.load(MODEL)
     if net is None or net.labels != LABELS:  # нет модели или набор команд изменился
         print("Обучаю нейросеть (около минуты)...")
         net = train()
-    print(f"Знаю {command_count()} команд. Говори по-человечески (текстом). «Что ты умеешь» — список, «пока» — выход.")
+    net, warn = Brain.load(net, SEM, LABELS)
+    if warn:
+        print(warn)
+    router = None
+    if DEFAULT_LLM:
+        try:
+            router = LLMRouter(TITLES)
+        except ValueError as e:
+            print(e)
+    print(f"Знаю {command_count()} команд (мозг: {net.mode}{' + чат-модель' if router else ''}). Говори по-человечески (текстом). «Что ты умеешь» — список, «пока» — выход.")
     pending, last = None, None
     while True:
         try:
@@ -109,6 +134,17 @@ def main():
             intent = refine(intent, text)
             if conf >= THRESHOLD and not is_command(intent, text):  # слова похожи на команду, но это обычная речь
                 intent = "none"
+            if conf < THRESHOLD and router:  # собственная сеть не уверена — спрашиваем языковую модель
+                try:
+                    guess = router.ask(text)
+                except Exception as e:
+                    guess = None
+                    print(f"(чат-модель недоступна: {type(e).__name__})")
+                if guess == "none":
+                    print("Это не похоже на команду.")
+                    continue
+                if guess in LABELS and is_command(refine(guess, text), text):
+                    intent, conf = refine(guess, text), 1.0
             if conf < THRESHOLD:
                 print(f"Не уверена, что поняла ({TITLES.get(intent, intent)}, {conf:.0%}). Скажи «не то», чтобы я научилась.")
                 continue
