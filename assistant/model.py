@@ -55,23 +55,33 @@ class IntentNet:
         p = self._forward(featurize(text))[3]
         return p
 
-    def fit(self, X, y, epochs=40, lr=0.15, seed=0):
+    def fit(self, X, y, epochs=25, lr=0.5, batch=32, seed=0):
+        """Мини-батчи: градиент считается сразу по 32 фразам (в ~10 раз быстрее, чем по одной)."""
         rng = np.random.default_rng(seed)
         feats = [featurize(t) for t in X]
         idx = {l: i for i, l in enumerate(self.labels)}
-        ys = [idx[l] for l in y]
+        ys = np.array([idx[l] for l in y])
+        n = len(feats)
         for ep in range(epochs):
-            cur = lr * (1 - ep / epochs) + 0.01
-            for i in rng.permutation(len(feats)):
-                ids = feats[i]
-                h, z, a, p = self._forward(ids)
-                d = p.copy(); d[ys[i]] -= 1
-                da = self.W2.T @ d
-                dz = da * (z > 0)
-                dh = self.W1.T @ dz
-                self.W2 -= cur * np.outer(d, a); self.b2 -= cur * d
-                self.W1 -= cur * np.outer(dz, h); self.b1 -= cur * dz
-                np.add.at(self.E, ids, -cur * dh / len(ids))
+            cur = lr * (1 - ep / epochs) + 0.02
+            order = rng.permutation(n)
+            for s in range(0, n, batch):
+                bi = order[s:s + batch]
+                B = len(bi)
+                lens = np.array([len(feats[i]) for i in bi])
+                flat = np.concatenate([feats[i] for i in bi])
+                starts = np.cumsum(lens) - lens
+                H = np.add.reduceat(self.E[flat], starts, axis=0) / lens[:, None]
+                Z = H @ self.W1.T + self.b1
+                A = np.maximum(Z, 0)
+                L = A @ self.W2.T + self.b2
+                P = np.exp(L - L.max(1, keepdims=True)); P /= P.sum(1, keepdims=True)
+                D = P; D[np.arange(B), ys[bi]] -= 1; D /= B
+                dZ = (D @ self.W2) * (Z > 0)
+                dH = dZ @ self.W1
+                self.W2 -= cur * (D.T @ A); self.b2 -= cur * D.sum(0)
+                self.W1 -= cur * (dZ.T @ H); self.b1 -= cur * dZ.sum(0)
+                np.add.at(self.E, flat, -cur * B * np.repeat(dH / lens[:, None], lens, axis=0))
 
     def save(self, path):
         np.savez_compressed(path, E=self.E.astype(np.float32), W1=self.W1, b1=self.b1,
